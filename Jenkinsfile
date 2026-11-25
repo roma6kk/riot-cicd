@@ -26,6 +26,12 @@ pipeline {
                 sh 'git branch -a --contains HEAD'
             }
         }
+        stage('Restore') {
+            steps {
+                sh 'dotnet --version'
+                sh 'dotnet restore OnlineStore.slnx'
+            }
+        }
     }
     post {
         success {
