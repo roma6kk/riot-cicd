@@ -73,7 +73,7 @@ cluster.Elect();
 var processor = new InstanceRequestProcessor(new ClusterRequestProcessor(
     new PubSubRequestProcessor(logic, pubSub, Console.WriteLine), cluster, Console.WriteLine), settings);
 
-Console.WriteLine($"[SERVER] Сервис заказов, версия {AppInfo.Version}, сборка {settings.Build}");
+Console.WriteLine($"[SERVER] Сервис заказов запущен: версия {AppInfo.Version}, сборка Jenkins {settings.Build}, режим {settings.Mode}");
 
 try
 {

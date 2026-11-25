@@ -4,7 +4,7 @@ namespace OnlineStore.Server;
 
 public static class AppInfo
 {
-    public const string Version = "2.0";
+    public const string Version = "2.1";
 }
 
 public sealed class InstanceRequestProcessor(IRequestProcessor inner, ServerSettings settings) : IRequestProcessor
