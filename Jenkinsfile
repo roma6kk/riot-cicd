@@ -69,6 +69,15 @@ pipeline {
                 }
             }
         }
+        stage('Package') {
+            steps {
+                sh 'docker --version'
+                sh 'docker info --format "Docker Engine {{.ServerVersion}}: контейнеров {{.Containers}}, образов {{.Images}}"'
+                sh 'docker build --network host --build-arg APP_BUILD=$IMAGE_TAG -f Server/Dockerfile -t $IMAGE_NAME:$IMAGE_TAG .'
+                sh 'docker images $IMAGE_NAME --format "{{.Repository}}:{{.Tag}}  {{.ID}}  {{.CreatedSince}}  {{.Size}}"'
+                sh 'docker image inspect $IMAGE_NAME:$IMAGE_TAG --format "Образ {{index .RepoTags 0}}: ID {{.Id}}, создан {{.Created}}, размер {{.Size}} байт, ENV {{json .Config.Env}}"'
+            }
+        }
     }
     post {
         success {
