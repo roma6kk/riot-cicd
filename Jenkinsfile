@@ -32,6 +32,12 @@ pipeline {
                 sh 'dotnet restore OnlineStore.slnx'
             }
         }
+        stage('Build') {
+            steps {
+                sh 'dotnet build OnlineStore.slnx --configuration Release --no-restore'
+                sh 'ls -l Server/bin/Release/net10.0/OnlineStore.Server.dll Client/bin/Release/net10.0/OnlineStore.Client.dll Tests/bin/Release/net10.0/OnlineStore.Tests.dll'
+            }
+        }
     }
     post {
         success {
