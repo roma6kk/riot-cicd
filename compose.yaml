@@ -1,0 +1,98 @@
+name: onlinestore-lab10
+
+services:
+  primary:
+    image: postgres:17-alpine
+    container_name: lab10-db-primary
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Не задан POSTGRES_USER (скопируйте .env.example в .env)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Не задан POSTGRES_PASSWORD (скопируйте .env.example в .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-onlinestore}
+      TZ: ${TZ:-Europe/Minsk}
+    volumes:
+      - primary-data:/var/lib/postgresql/data
+    networks:
+      - store-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  replica:
+    image: postgres:17-alpine
+    container_name: lab10-db-replica
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?Не задан POSTGRES_USER (скопируйте .env.example в .env)}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Не задан POSTGRES_PASSWORD (скопируйте .env.example в .env)}
+      POSTGRES_DB: ${POSTGRES_DB:-onlinestore}
+      TZ: ${TZ:-Europe/Minsk}
+    volumes:
+      - replica-data:/var/lib/postgresql/data
+    networks:
+      - store-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  server:
+    build:
+      context: .
+      dockerfile: Server/Dockerfile
+      network: ${BUILD_NETWORK:-default}
+    image: onlinestore-server:lab10
+    container_name: lab10-server
+    environment:
+      ONLINESTORE_MODE: Docker
+      ONLINESTORE_LISTEN: 0.0.0.0
+      ONLINESTORE_PORT: ${SERVER_PORT:-5000}
+      ONLINESTORE_DB: Host=primary;Port=5432;Database=${POSTGRES_DB:-onlinestore};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=${DB_MAX_POOL_SIZE:-40}
+      ONLINESTORE_REPLICA_DB: Host=replica;Port=5432;Database=${POSTGRES_DB:-onlinestore};Username=${POSTGRES_USER};Password=${POSTGRES_PASSWORD};Maximum Pool Size=${DB_MAX_POOL_SIZE:-40}
+      ONLINESTORE_DB_STARTUP_ATTEMPTS: 30
+      ONLINESTORE_DB_STARTUP_DELAY_MS: 2000
+      TZ: ${TZ:-Europe/Minsk}
+    ports:
+      - "${SERVER_PUBLISHED_PORT:-5000}:${SERVER_PORT:-5000}"
+    networks:
+      - store-net
+    depends_on:
+      primary:
+        condition: service_healthy
+      replica:
+        condition: service_healthy
+    restart: on-failure:5
+
+  client:
+    build:
+      context: .
+      dockerfile: Client/Dockerfile
+      network: ${BUILD_NETWORK:-default}
+    image: onlinestore-client:lab10
+    profiles:
+      - tools
+    environment:
+      ONLINESTORE_SERVER_HOST: server
+      ONLINESTORE_SERVER_PORT: ${SERVER_PORT:-5000}
+      TZ: ${TZ:-Europe/Minsk}
+    networks:
+      - store-net
+    depends_on:
+      server:
+        condition: service_healthy
+    stdin_open: true
+    tty: true
+
+networks:
+  store-net:
+    name: onlinestore-lab10-net
+    driver: bridge
+
+volumes:
+  primary-data:
+    name: onlinestore-lab10-primary-data
+  replica-data:
+    name: onlinestore-lab10-replica-data

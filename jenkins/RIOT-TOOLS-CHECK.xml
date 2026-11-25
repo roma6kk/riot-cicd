@@ -1,0 +1,34 @@
+<?xml version='1.1' encoding='UTF-8'?>
+<flow-definition plugin="workflow-job">
+  <description>ЛР №10, часть 1: команды dotnet, git, docker, kubectl и minikube из окружения Jenkins</description>
+  <keepDependencies>false</keepDependencies>
+  <properties/>
+  <definition class="org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition" plugin="workflow-cps">
+    <script>pipeline {
+    agent any
+    environment {
+        PATH = "${env.HOME}/.local/bin:${env.PATH}"
+    }
+    stages {
+        stage('Tools') {
+            steps {
+                sh 'echo "Пользователь Jenkins: $(whoami), JENKINS_HOME=$JENKINS_HOME"'
+                sh 'echo "PATH=$PATH"'
+                sh 'dotnet --version'
+                sh 'git --version'
+                sh 'docker --version'
+                sh 'docker info --format "Docker Engine {{.ServerVersion}}: контейнеров {{.Containers}}, образов {{.Images}}"'
+                sh 'kubectl version --client'
+                sh 'kubectl config current-context'
+                sh 'kubectl get nodes'
+                sh 'kubectl get deployments'
+                sh 'minikube version'
+            }
+        }
+    }
+}</script>
+    <sandbox>true</sandbox>
+  </definition>
+  <triggers/>
+  <disabled>false</disabled>
+</flow-definition>

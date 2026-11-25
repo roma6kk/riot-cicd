@@ -1,0 +1,12 @@
+**/bin/
+**/obj/
+Tests/
+experiments/
+**/*.md
+.env
+*.yaml
+**/Dockerfile
+.dockerignore
+Jenkinsfile
+jenkins/
+TestResults/

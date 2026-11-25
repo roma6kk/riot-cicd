@@ -1,0 +1,42 @@
+name: onlinestore-lab10-test
+
+services:
+  
+  primary:
+    image: postgres:17-alpine
+    container_name: lab10-test-primary
+    network_mode: host
+    command: ["postgres", "-c", "port=5434", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      POSTGRES_USER: store
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Не задан PGPASSWORD — пароль тестовых БД (export PGPASSWORD=...)}
+      POSTGRES_DB: onlinestore
+    volumes:
+      - primarydata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d onlinestore -p 5434"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  
+  replica:
+    image: postgres:17-alpine
+    container_name: lab10-test-replica
+    network_mode: host
+    command: ["postgres", "-c", "port=5435", "-c", "listen_addresses=127.0.0.1"]
+    environment:
+      POSTGRES_USER: store
+      POSTGRES_PASSWORD: ${PGPASSWORD:?Не задан PGPASSWORD — пароль тестовых БД (export PGPASSWORD=...)}
+      POSTGRES_DB: onlinestore
+    volumes:
+      - replicadata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U store -d onlinestore -p 5435"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  primarydata:
+  replicadata:
