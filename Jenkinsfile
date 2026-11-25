@@ -15,7 +15,7 @@ pipeline {
         BUILD_NETWORK = 'host'
         IMAGE_NAME = 'riot-server'
         IMAGE_TAG = "${env.BUILD_NUMBER}"
-        DEPLOYMENT = 'riot-srv'
+        DEPLOYMENT = 'riot-server'
         CONTAINER = 'server'
     }
     stages {
