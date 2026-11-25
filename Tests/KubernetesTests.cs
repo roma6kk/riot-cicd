@@ -454,9 +454,15 @@ public sealed class KubernetesIntegrationTests
     public async Task DeployedVersion_MatchesTestedCodeAndExpectedBuild()
     {
         var expected = Environment.GetEnvironmentVariable("ONLINESTORE_EXPECTED_BUILD");
+        var deploymentImage = await Kubectl.OutputAsync("get", "deployment", "riot-server",
+            "-o", "jsonpath={.spec.template.spec.containers[0].image}");
         var images = (await Kubectl.OutputAsync("get", "pods", "-l", "app=riot-server", "--field-selector=status.phase=Running",
-                "-o", "jsonpath={.items[*].spec.containers[0].image}"))
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                "-o", "jsonpath={range .items[*]}{.spec.containers[0].image}|{.metadata.deletionTimestamp}{\"\\n\"}{end}"))
+            .Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(line => line.Split('|'))
+            .Where(parts => parts.Length < 2 || parts[1].Length == 0)
+            .Select(parts => parts[0])
+            .ToList();
         await using var forward = await PortForward.StartAsync();
 
         var info = Data<ServerInfo>(await forward.Client().SendAsync(RequestBuilder.ServerInfo()))!;
@@ -466,6 +472,8 @@ public sealed class KubernetesIntegrationTests
         if (!string.IsNullOrEmpty(expected))
         {
             Assert.Equal(expected, info.Build);
+            Assert.Equal($"riot-server:{expected}", deploymentImage);
+            Assert.NotEmpty(images);
             Assert.All(images, image => Assert.Equal($"riot-server:{expected}", image));
         }
     }

@@ -78,6 +78,25 @@ pipeline {
                 sh 'docker image inspect $IMAGE_NAME:$IMAGE_TAG --format "Образ {{index .RepoTags 0}}: ID {{.Id}}, создан {{.Created}}, размер {{.Size}} байт, ENV {{json .Config.Env}}"'
             }
         }
+        stage('Deploy') {
+            steps {
+                sh 'kubectl version --client'
+                sh 'kubectl config current-context'
+                sh 'kubectl get nodes'
+                sh 'minikube image load $IMAGE_NAME:$IMAGE_TAG'
+                sh 'minikube image ls | grep "$IMAGE_NAME:$IMAGE_TAG"'
+                sh 'kubectl set image deployment/$DEPLOYMENT $CONTAINER=$IMAGE_NAME:$IMAGE_TAG'
+                sh 'kubectl rollout status deployment/$DEPLOYMENT --timeout=180s'
+                sh 'kubectl get deployment $DEPLOYMENT -o wide'
+                sh 'kubectl get pods -l app=$DEPLOYMENT -o wide'
+                sh '''
+                    ONLINESTORE_K8S_TESTS=1 ONLINESTORE_EXPECTED_BUILD=$IMAGE_TAG \
+                    dotnet test OnlineStore.slnx --configuration Release --no-build \
+                      --filter "FullyQualifiedName~KubernetesIntegrationTests" \
+                      --logger "console;verbosity=normal"
+                '''
+            }
+        }
     }
     post {
         success {
