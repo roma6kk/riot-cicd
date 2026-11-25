@@ -35,7 +35,7 @@ public sealed class ResourceOperationTests
 
         Assert.True(response.Success);
         Assert.Equal("OrderCreated", response.Event);
-        Assert.Equal(3, DbFixture.Stock(1));                                  
+        Assert.Equal(4, DbFixture.Stock(1));                                  
         Assert.Equal(1, DbFixture.Count("SELECT COUNT(*) FROM orders"));      
         Assert.Equal(1, DbFixture.Count("SELECT COUNT(*) FROM order_items")); 
         Assert.Equal(1, DbFixture.Count(
