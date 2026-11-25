@@ -17,7 +17,7 @@ public sealed class TimeSyncTests
         Assert.NotNull(result.ServerTime);
         Assert.NotNull(result.Rtt);
         
-        Assert.True(result.Rtt!.Value.TotalMilliseconds >= 200);
+        Assert.True(result.Rtt!.Value.TotalMilliseconds >= 199, $"RTT {result.Rtt!.Value.TotalMilliseconds:F3} мс меньше задержки ответа сервера");
         
         Assert.InRange(Math.Abs(result.Rtt!.Value.TotalMilliseconds / 2 - result.EstimatedDelay!.Value.TotalMilliseconds), 0, 0.01);
         

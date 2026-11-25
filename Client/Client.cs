@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net.Sockets;
 using OnlineStore.Shared;
@@ -88,14 +89,15 @@ public sealed class Client(string? host = null, int? port = null, TimeSpan? cloc
     public async Task<TimeSyncResult> SyncTimeAsync()
     {
         var requestTime = LocalTime;
+        var stopwatch = Stopwatch.StartNew();
         var response = await SendAsync(new Request("TIME_REQUEST"));
-        var responseTime = LocalTime;
+        var rtt = stopwatch.Elapsed;
+        var responseTime = requestTime + rtt;
 
         if (!response.Success || JsonProtocol.Deserialize<TimeInfo?>(JsonProtocol.Serialize(response.Data)) is not { } timeInfo)
             return new TimeSyncResult(false, LocalTime, null, null, null, null, response.Message);
 
         var serverTime = timeInfo.ServerTimeUtc;
-        var rtt = responseTime - requestTime;
         var delay = TimeSpan.FromTicks(rtt.Ticks / 2);
         var offset = serverTime + delay - responseTime;
 
