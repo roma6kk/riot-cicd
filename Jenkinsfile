@@ -38,6 +38,37 @@ pipeline {
                 sh 'ls -l Server/bin/Release/net10.0/OnlineStore.Server.dll Client/bin/Release/net10.0/OnlineStore.Client.dll Tests/bin/Release/net10.0/OnlineStore.Tests.dll'
             }
         }
+        stage('Test') {
+            steps {
+                withCredentials([
+                    string(credentialsId: 'riot-db-password', variable: 'POSTGRES_PASSWORD'),
+                    string(credentialsId: 'riot-db-password', variable: 'PGPASSWORD')
+                ]) {
+                    sh 'docker compose -f compose.db.yaml up -d --wait'
+                    sh 'docker compose up -d --build --wait'
+                    sh '''
+                        ONLINESTORE_DOCKER_TESTS=1 ONLINESTORE_SERVER_PORT=$SERVER_PUBLISHED_PORT \
+                        dotnet test OnlineStore.slnx --configuration Release --no-build \
+                          --filter "FullyQualifiedName!~KubernetesIntegrationTests" \
+                          --logger "console;verbosity=normal" --logger "trx;LogFileName=tests.trx" \
+                          --results-directory TestResults
+                    '''
+                }
+            }
+            post {
+                always {
+                    withCredentials([
+                        string(credentialsId: 'riot-db-password', variable: 'POSTGRES_PASSWORD'),
+                        string(credentialsId: 'riot-db-password', variable: 'PGPASSWORD')
+                    ]) {
+                        sh 'docker compose down'
+                        sh 'docker compose -f compose.db.yaml down'
+                    }
+                    archiveArtifacts artifacts: 'TestResults/*.trx', allowEmptyArchive: true
+                    mstest testResultsFile: 'TestResults/*.trx', keepLongStdio: true
+                }
+            }
+        }
     }
     post {
         success {
