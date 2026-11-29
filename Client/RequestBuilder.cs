@@ -39,8 +39,6 @@ public static class RequestBuilder
 
     public static Request GetInstancesState() => new("GetInstancesState");
 
-    public static Request ServerInfo() => new("ServerInfo");
-
     
     public static Request GetProductsFrom(string instance) => new("GetProducts", new Dictionary<string, string>
     {

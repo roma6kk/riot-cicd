@@ -24,18 +24,6 @@ spec:
                 configMapKeyRef:
                   name: riot-config
                   key: APP_MODE
-            - name: POD_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: metadata.name
-            - name: POD_IP
-              valueFrom:
-                fieldRef:
-                  fieldPath: status.podIP
-            - name: NODE_NAME
-              valueFrom:
-                fieldRef:
-                  fieldPath: spec.nodeName
             - name: ONLINESTORE_LISTEN
               value: "0.0.0.0"
             - name: ONLINESTORE_PORT
@@ -59,27 +47,3 @@ spec:
               value: "Host=riot-db-primary;Port=5432;Database=$(POSTGRES_DB);Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD);Maximum Pool Size=20"
             - name: ONLINESTORE_REPLICA_DB
               value: "Host=riot-db-replica;Port=5432;Database=$(POSTGRES_DB);Username=$(POSTGRES_USER);Password=$(POSTGRES_PASSWORD);Maximum Pool Size=20"
-            - name: TZ
-              value: Europe/Minsk
-          startupProbe:
-            tcpSocket:
-              port: 5000
-            periodSeconds: 2
-            failureThreshold: 45
-          readinessProbe:
-            tcpSocket:
-              port: 5000
-            periodSeconds: 5
-          livenessProbe:
-            exec:
-              command: ["dotnet", "OnlineStore.Server.dll", "healthcheck"]
-            periodSeconds: 20
-            timeoutSeconds: 5
-            failureThreshold: 3
-          resources:
-            requests:
-              cpu: 100m
-              memory: 128Mi
-            limits:
-              cpu: 500m
-              memory: 256Mi

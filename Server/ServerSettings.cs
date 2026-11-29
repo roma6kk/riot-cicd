@@ -13,9 +13,6 @@ public sealed record ServerSettings(
     string? ReplicaConnectionString,
     int StartupAttempts,
     TimeSpan StartupDelay,
-    string InstanceName,
-    string? PodIp = null,
-    string? NodeName = null,
     string Build = ServerSettings.LocalBuild)
 {
     public const string LocalMode = "Local";
@@ -58,30 +55,17 @@ public sealed record ServerSettings(
         var attempts = ParseInt(Value("ONLINESTORE_DB_STARTUP_ATTEMPTS"), 30, 1, 1000, "ONLINESTORE_DB_STARTUP_ATTEMPTS");
         var delay = ParseInt(Value("ONLINESTORE_DB_STARTUP_DELAY_MS"), 2000, 0, 60000, "ONLINESTORE_DB_STARTUP_DELAY_MS");
 
-        var instanceName = Value("POD_NAME") ?? Environment.MachineName;
-
         var build = Value("ONLINESTORE_BUILD") ?? LocalBuild;
         if (build.Length > 64 || !build.All(symbol => char.IsLetterOrDigit(symbol) || symbol is '.' or '-' or '_'))
             throw new ConfigurationException($"ONLINESTORE_BUILD: некорректный номер сборки «{build}»");
 
-        return new ServerSettings(listenAddress, port, mode, primary, replica, attempts, TimeSpan.FromMilliseconds(delay),
-            instanceName, Value("POD_IP"), Value("NODE_NAME"), build);
+        return new ServerSettings(listenAddress, port, mode, primary, replica, attempts, TimeSpan.FromMilliseconds(delay), build);
     }
-
-    public string StopReason => Mode switch
-    {
-        KubernetesMode => "Kubernetes завершает Pod",
-        DockerMode => "docker stop",
-        _ => "kill"
-    };
 
     public IEnumerable<string> Describe()
     {
         yield return $"[CONFIG] Режим: {Mode}";
         yield return $"[CONFIG] Версия приложения: {AppInfo.Version}, сборка: {Build}";
-        yield return $"[CONFIG] Экземпляр: {InstanceName}" +
-                     (PodIp is null ? "" : $", IP Pod {PodIp}") +
-                     (NodeName is null ? "" : $", узел {NodeName}");
         yield return $"[CONFIG] Адрес прослушивания: {ListenAddress}:{Port}";
         yield return $"[CONFIG] Primary: {Db.Mask(PrimaryConnectionString)}";
         yield return $"[CONFIG] Replica: {(ReplicaConnectionString is null ? "не настроена" : Db.Mask(ReplicaConnectionString))}";

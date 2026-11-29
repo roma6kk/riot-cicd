@@ -36,10 +36,6 @@ public sealed class Replicator(InstanceManager instances, Action<string> log)
         {
             log($"[{InstanceManager.Timestamp()}] Client {clientId} → Replication → START | Primary → Replica");
 
-            await using var lockConnection = new NpgsqlConnection(instances.Primary.ConnectionString);
-            await lockConnection.OpenAsync();
-            using var replicationLock = await DbLock.AcquireAsync(lockConnection, DbLock.ReplicationKey);
-
             var snapshot = await ReadAsync(instances.Primary.ConnectionString);
             log($"[{InstanceManager.Timestamp()}] Client {clientId} → Primary → READ | строк для передачи: {snapshot.RowCount}");
 

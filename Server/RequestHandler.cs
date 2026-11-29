@@ -13,11 +13,7 @@ public sealed class RequestHandler(IRequestProcessor requestProcessor, int clien
         using var reader = new StreamReader(stream);
         using var writer = new StreamWriter(stream) { AutoFlush = true };
 
-        var line = await ReadLineAsync(reader);
-        if (line is null)
-            return;
-
-        var request = ParseRequest(line);
+        var request = await ReadRequestAsync(reader);
         if (request?.Operation == "Ping")
         {
             await SendResponseAsync(writer, await requestProcessor.HandleAsync(request, clientId));
@@ -49,23 +45,11 @@ public sealed class RequestHandler(IRequestProcessor requestProcessor, int clien
 
     private static string Timestamp() => DateTime.Now.ToString("HH:mm:ss.fff");
 
-    private static async Task<string?> ReadLineAsync(StreamReader reader)
+    private static async Task<Request?> ReadRequestAsync(StreamReader reader)
     {
         try
         {
-            return await reader.ReadLineAsync();
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static Request? ParseRequest(string line)
-    {
-        try
-        {
-            return JsonProtocol.Deserialize<Request>(line);
+            return JsonProtocol.Deserialize<Request>(await reader.ReadLineAsync() ?? "");
         }
         catch
         {

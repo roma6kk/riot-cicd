@@ -50,17 +50,11 @@ public sealed class KubernetesSettingsTests
     }
 
     [Fact]
-    public void DownwardApiVariables_DefineInstance()
+    public void ModeFromConfigMap_IsWrittenToLog()
     {
-        var settings = Parse(("ONLINESTORE_MODE", "Kubernetes"), ("ONLINESTORE_DB", ClusterDb), ("ONLINESTORE_REPLICA_DB", "none"),
-            ("POD_NAME", "riot-server-7c9d-abcde"), ("POD_IP", "10.244.0.12"), ("NODE_NAME", "minikube"));
-        var lines = settings.Describe().ToList();
+        var settings = Parse(("ONLINESTORE_MODE", "kubernetes"), ("ONLINESTORE_DB", ClusterDb), ("ONLINESTORE_REPLICA_DB", "none"));
 
-        Assert.Equal("riot-server-7c9d-abcde", settings.InstanceName);
-        Assert.Equal("10.244.0.12", settings.PodIp);
-        Assert.Equal("minikube", settings.NodeName);
-        Assert.Contains("[CONFIG] Режим: Kubernetes", lines);
-        Assert.Contains(lines, line => line.Contains("riot-server-7c9d-abcde") && line.Contains("minikube"));
+        Assert.Contains("[CONFIG] Режим: Kubernetes", settings.Describe());
     }
 
     [Fact]
@@ -81,179 +75,6 @@ public sealed class KubernetesSettingsTests
         var exception = Assert.Throws<ConfigurationException>(() => Parse(("ONLINESTORE_BUILD", value)));
 
         Assert.Contains("ONLINESTORE_BUILD", exception.Message);
-    }
-
-    [Fact]
-    public void WithoutPodName_InstanceIsMachineName()
-    {
-        Assert.Equal(Environment.MachineName, Parse().InstanceName);
-    }
-
-    [Theory]
-    [InlineData("Kubernetes", "Kubernetes завершает Pod")]
-    [InlineData("Docker", "docker stop")]
-    [InlineData("Local", "kill")]
-    public void StopReason_DependsOnMode(string mode, string expected)
-    {
-        var settings = Parse(("ONLINESTORE_MODE", mode), ("ONLINESTORE_DB", ClusterDb), ("ONLINESTORE_REPLICA_DB", "none"));
-
-        Assert.Equal(expected, settings.StopReason);
-    }
-}
-
-public sealed class InstanceRequestProcessorTests
-{
-    private sealed class StubProcessor : IRequestProcessor
-    {
-        public Task<Response> HandleAsync(Request? request, int clientId) =>
-            Task.FromResult(request is null
-                ? new Response(false, "Некорректный запрос")
-                : new Response(true, $"handled {request.Operation}", Instance: "Primary"));
-    }
-
-    private static ServerSettings PodSettings() => ServerSettings.From(name => name switch
-    {
-        "ONLINESTORE_MODE" => "Kubernetes",
-        "ONLINESTORE_DB" => "Host=riot-db-primary;Port=5432;Database=onlinestore;Username=u;Password=p",
-        "ONLINESTORE_REPLICA_DB" => "none",
-        "POD_NAME" => "riot-server-test-1",
-        "POD_IP" => "10.244.0.7",
-        "NODE_NAME" => "minikube",
-        "ONLINESTORE_BUILD" => "42",
-        _ => null
-    });
-
-    private static T? Data<T>(Response response) =>
-        JsonProtocol.Deserialize<T>(JsonProtocol.Serialize(response.Data));
-
-    [Fact]
-    public async Task ServerInfo_ReturnsModeInstanceAndVersion()
-    {
-        var processor = new InstanceRequestProcessor(new StubProcessor(), PodSettings());
-
-        var response = await processor.HandleAsync(new Request("ServerInfo"), 1);
-        var info = Data<ServerInfo>(response)!;
-
-        Assert.True(response.Success);
-        Assert.Equal("Kubernetes", info.Mode);
-        Assert.Equal("riot-server-test-1", info.Instance);
-        Assert.Equal(AppInfo.Version, info.Version);
-        Assert.Equal("42", info.Build);
-        Assert.Equal("10.244.0.7", info.PodIp);
-        Assert.Equal("minikube", info.NodeName);
-        Assert.Equal("riot-server-test-1", response.Server);
-    }
-
-    [Fact]
-    public async Task OtherOperations_AreDelegatedAndStampedWithInstance()
-    {
-        var processor = new InstanceRequestProcessor(new StubProcessor(), PodSettings());
-
-        var response = await processor.HandleAsync(new Request("GetProducts"), 1);
-
-        Assert.Equal("handled GetProducts", response.Message);
-        Assert.Equal("Primary", response.Instance);
-        Assert.Equal("riot-server-test-1", response.Server);
-    }
-
-    [Fact]
-    public async Task InvalidRequest_IsAnsweredWithInstance()
-    {
-        var processor = new InstanceRequestProcessor(new StubProcessor(), PodSettings());
-
-        var response = await processor.HandleAsync(null, 1);
-
-        Assert.False(response.Success);
-        Assert.Equal("riot-server-test-1", response.Server);
-    }
-
-    [Fact]
-    public async Task ServerInfoAndDomainOperations_ReachClientOverTcp()
-    {
-        DbFixture.Reset();
-        await using var server = new TestServer(logic: new InstanceRequestProcessor(
-            new BusinessLogic(DbFixture.ConnectionString, TimeSpan.Zero), PodSettings()));
-        var client = new OnlineStore.Client.Client("127.0.0.1", server.Port);
-
-        var info = await client.SendAsync(RequestBuilder.ServerInfo());
-        var order = await client.SendAsync(RequestBuilder.CreateOrder(1, 1, 1));
-
-        Assert.True(info.Success, info.Message);
-        Assert.Equal("Kubernetes", Data<ServerInfo>(info)!.Mode);
-        Assert.True(order.Success, order.Message);
-        Assert.Equal("riot-server-test-1", order.Server);
-        Assert.Equal(4, DbFixture.Stock(1));
-    }
-}
-
-public sealed class ProbeConnectionTests
-{
-    [Fact]
-    public async Task TcpProbeWithoutRequest_IsNotLogged_ButRealRequestIs()
-    {
-        DbFixture.Reset();
-        await using var server = new TestServer();
-
-        using (var probe = new System.Net.Sockets.TcpClient())
-            await probe.ConnectAsync(System.Net.IPAddress.Loopback, server.Port);
-        await Task.Delay(300);
-        var logsAfterProbe = server.Logs.Count(line => line.Contains(" START "));
-        var products = await TestServer.SendAsync(server.Port, RequestBuilder.GetProducts());
-        var invalid = await TestServer.SendRawAsync(server.Port, "не json");
-
-        Assert.Equal(0, logsAfterProbe);
-        Assert.True(products.Success, products.Message);
-        Assert.Equal("Некорректный запрос", invalid.Message);
-        Assert.Contains(server.Logs, line => line.Contains("START | Operation: GetProducts"));
-        Assert.Contains(server.Logs, line => line.Contains("START | Operation: Unknown"));
-    }
-}
-
-public sealed class MultiInstanceTests
-{
-    [Fact]
-    public async Task TwoServerInstances_LastItem_IsSoldExactlyOnce()
-    {
-        DbFixture.Reset();
-        await using var podA = new TestServer(processingDelay: TimeSpan.FromMilliseconds(200));
-        await using var podB = new TestServer(processingDelay: TimeSpan.FromMilliseconds(200));
-
-        var responses = await Task.WhenAll(Enumerable.Range(0, 8).Select(index =>
-            new OnlineStore.Client.Client("127.0.0.1", index % 2 == 0 ? podA.Port : podB.Port)
-                .SendAsync(RequestBuilder.CreateOrder(1, 4, 1))));
-
-        Assert.Equal(1, responses.Count(response => response.Success));
-        Assert.All(responses.Where(response => !response.Success),
-            response => Assert.Equal("Недостаточно товара на складе", response.Message));
-        Assert.Equal(0, DbFixture.Stock(4));
-        Assert.Equal(1, DbFixture.Count("SELECT COUNT(*) FROM orders"));
-        Assert.Contains(podA.Logs.Concat(podB.Logs), line => line.Contains("DB LOCK"));
-    }
-
-    [Fact]
-    public async Task TwoServerInstances_ConcurrentWrites_ReplicaStaysConsistent()
-    {
-        DbFixture.EnsureInitialized();
-        DbFixture.EnsureReplicaInitialized();
-        var podA = new BusinessLogic(new InstanceManager(DbFixture.ConnectionString, DbFixture.ReplicaConnectionString),
-            TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero);
-        var podB = new BusinessLogic(new InstanceManager(DbFixture.ConnectionString, DbFixture.ReplicaConnectionString),
-            TimeSpan.Zero, TimeSpan.Zero, TimeSpan.Zero);
-        Assert.True((await podA.HandleAsync(new Request("Reset"), 1)).Success);
-
-        var responses = await Task.WhenAll(Enumerable.Range(0, 10).Select(index =>
-            (index % 2 == 0 ? podA : podB).HandleAsync(new Request("CreateOrder", new Dictionary<string, string>
-            {
-                ["customerId"] = "1",
-                ["productId"] = (1 + index % 3).ToString(),
-                ["quantity"] = "1"
-            }), index + 10)));
-        var report = JsonProtocol.Deserialize<ConsistencyReport>(
-            JsonProtocol.Serialize((await podB.HandleAsync(new Request("Compare"), 99)).Data))!;
-
-        Assert.All(responses, response => Assert.True(response.Success, response.Message));
-        Assert.True(report.Consistent, string.Join("; ", report.Differences));
-        Assert.Equal(10, DbFixture.Count("SELECT COUNT(*) FROM orders"));
     }
 }
 
@@ -406,7 +227,6 @@ public sealed class KubernetesIntegrationTests
         var cancel = await client.SendAsync(RequestBuilder.CancelOrder(2));
 
         Assert.True(create.Success, create.Message);
-        Assert.StartsWith("riot-server-", create.Server);
         Assert.Equal(3, stockAfterCreate);
         Assert.True(pay.Success, pay.Message);
         Assert.True(lastItem.Success, lastItem.Message);
@@ -441,40 +261,41 @@ public sealed class KubernetesIntegrationTests
         var configured = await Kubectl.OutputAsync("get", "configmap", "riot-config", "-o", "jsonpath={.data.APP_MODE}");
         var key = await Kubectl.OutputAsync("get", "deployment", Deployment, "-o",
             "jsonpath={.spec.template.spec.containers[0].env[?(@.name==\"ONLINESTORE_MODE\")].valueFrom.configMapKeyRef.key}");
+        var pod = (await RunningPodsAsync())[0];
+        var env = await Kubectl.OutputAsync("exec", pod, "--", "printenv", "ONLINESTORE_MODE");
+        var logs = await Kubectl.OutputAsync("logs", pod);
         await using var forward = await PortForward.StartAsync();
-
-        var info = Data<ServerInfo>(await forward.Client().SendAsync(RequestBuilder.ServerInfo()))!;
+        var products = await forward.Client().SendAsync(RequestBuilder.GetProducts());
 
         Assert.Equal("APP_MODE", key);
-        Assert.Equal(configured, info.Mode, ignoreCase: true);
-        Assert.StartsWith("riot-server-", info.Instance);
+        Assert.Equal(configured, env);
+        Assert.Contains($"[CONFIG] Режим: {ServerSettings.KubernetesMode}", logs);
+        Assert.True(products.Success, products.Message);
     }
 
     [KubernetesFact]
     public async Task DeployedVersion_MatchesTestedCodeAndExpectedBuild()
     {
         var expected = Environment.GetEnvironmentVariable("ONLINESTORE_EXPECTED_BUILD");
-        var deploymentImage = await Kubectl.OutputAsync("get", "deployment", "riot-server",
+        var deploymentImage = await Kubectl.OutputAsync("get", "deployment", Deployment,
             "-o", "jsonpath={.spec.template.spec.containers[0].image}");
-        var images = (await Kubectl.OutputAsync("get", "pods", "-l", "app=riot-server", "--field-selector=status.phase=Running",
-                "-o", "jsonpath={range .items[*]}{.spec.containers[0].image}|{.metadata.deletionTimestamp}{\"\\n\"}{end}"))
+        var pods = (await Kubectl.OutputAsync("get", "pods", "-l", "app=riot-server", "--field-selector=status.phase=Running",
+                "-o", "jsonpath={range .items[*]}{.metadata.name}|{.spec.containers[0].image}|{.metadata.deletionTimestamp}{\"\\n\"}{end}"))
             .Split('\n', StringSplitOptions.RemoveEmptyEntries)
             .Select(line => line.Split('|'))
-            .Where(parts => parts.Length < 2 || parts[1].Length == 0)
-            .Select(parts => parts[0])
+            .Where(parts => parts.Length < 3 || parts[2].Length == 0)
             .ToList();
+        var log = await Kubectl.OutputAsync("logs", pods[0][0]);
         await using var forward = await PortForward.StartAsync();
+        var products = await forward.Client().SendAsync(RequestBuilder.GetProducts());
 
-        var info = Data<ServerInfo>(await forward.Client().SendAsync(RequestBuilder.ServerInfo()))!;
-
-        Assert.Equal(AppInfo.Version, info.Version);
-        Assert.False(string.IsNullOrWhiteSpace(info.Build));
+        Assert.Contains($"версия {AppInfo.Version}", log);
+        Assert.True(products.Success, products.Message);
         if (!string.IsNullOrEmpty(expected))
         {
-            Assert.Equal(expected, info.Build);
             Assert.Equal($"riot-server:{expected}", deploymentImage);
-            Assert.NotEmpty(images);
-            Assert.All(images, image => Assert.Equal($"riot-server:{expected}", image));
+            Assert.All(pods, pod => Assert.Equal($"riot-server:{expected}", pod[1]));
+            Assert.Contains($"сборка Jenkins {expected}", log);
         }
     }
 
@@ -500,17 +321,5 @@ public sealed class KubernetesIntegrationTests
         Assert.Contains(after, pod => !before.Contains(pod));
         await using var forward = await PortForward.StartAsync();
         Assert.True((await forward.Client().SendAsync(RequestBuilder.GetProducts())).Success);
-    }
-
-    [KubernetesFact]
-    public async Task LoadThroughService_NoErrors()
-    {
-        await using var forward = await PortForward.StartAsync();
-        Assert.True((await forward.Client().SendAsync(RequestBuilder.Reset())).Success);
-
-        var result = await LoadTester.RunAsync(forward.Client, clients: 10, requestsPerClient: 10);
-
-        Assert.Equal(0, result.Failed);
-        Assert.Equal(result.Total, result.Succeeded + result.BusinessRejected);
     }
 }

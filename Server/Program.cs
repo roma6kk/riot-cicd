@@ -25,7 +25,7 @@ using var shutdown = new CancellationTokenSource();
 using var sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, context =>
 {
     context.Cancel = true;
-    Console.WriteLine($"[SERVER] Получен сигнал SIGTERM ({settings.StopReason}): завершение работы");
+    Console.WriteLine("[SERVER] Получен сигнал SIGTERM: завершение работы");
     shutdown.Cancel();
 });
 Console.CancelKeyPress += (_, eventArgs) =>
@@ -70,8 +70,8 @@ Console.WriteLine("[PubSub] Broker запущен, подписчики: Logger,
 var cluster = new ClusterCoordinator(Console.WriteLine);
 cluster.Elect();
 
-var processor = new InstanceRequestProcessor(new ClusterRequestProcessor(
-    new PubSubRequestProcessor(logic, pubSub, Console.WriteLine), cluster, Console.WriteLine), settings);
+var processor = new ClusterRequestProcessor(
+    new PubSubRequestProcessor(logic, pubSub, Console.WriteLine), cluster, Console.WriteLine);
 
 Console.WriteLine($"[SERVER] Сервис заказов запущен: версия {AppInfo.Version}, сборка Jenkins {settings.Build}, режим {settings.Mode}");
 

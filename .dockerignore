@@ -1,10 +1,9 @@
 **/bin/
 **/obj/
 Tests/
-experiments/
 **/*.md
 .env
-*.yaml
+compose*.yaml
 **/Dockerfile
 .dockerignore
 Jenkinsfile

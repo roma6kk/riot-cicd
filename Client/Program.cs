@@ -35,21 +35,9 @@ if (args.Length > 0 && args[0] == "load")
     await RunLoadAsync(loadClients, loadRequests);
     return;
 }
-if (args.Length > 0 && args[0] == "info")
-{
-    Environment.ExitCode = await KubernetesScenarios.InfoAsync(new Client()) ? 0 : 1;
-    return;
-}
 if (args.Length > 0 && args[0] == "k8s")
 {
-    var distributionRequests = int.TryParse(args.ElementAtOrDefault(1), out var parsedDistribution) && parsedDistribution > 0 ? parsedDistribution : 30;
-    Environment.ExitCode = await KubernetesScenarios.RunAsync(new Client(), distributionRequests) ? 0 : 1;
-    return;
-}
-if (args.Length > 0 && args[0] == "race-pods")
-{
-    var parallel = int.TryParse(args.ElementAtOrDefault(1), out var parsedParallel) && parsedParallel > 1 ? parsedParallel : 6;
-    Environment.ExitCode = await KubernetesScenarios.RaceAsync(new Client(), parallel) ? 0 : 1;
+    Environment.ExitCode = await KubernetesScenarios.RunAsync(new Client()) ? 0 : 1;
     return;
 }
 if (args.Length > 0 && args[0] == "wait")
@@ -101,9 +89,7 @@ while (true)
     Console.WriteLine("32 - Docker: проверка основных операций после контейнеризации");
     Console.WriteLine("33 - Нагрузочное тестирование");
     Console.WriteLine("34 - Проверить доступность сервера (ожидание до 30 с)");
-    Console.WriteLine("35 - Kubernetes: информация о сервере (режим из ConfigMap, Pod)");
-    Console.WriteLine("36 - Kubernetes: проверка основных операций и распределения запросов по Pod");
-    Console.WriteLine("37 - Kubernetes: одновременные заказы последнего товара");
+    Console.WriteLine("35 - Kubernetes: проверка основных операций через Service");
     Console.WriteLine("0 - Выход");
     Console.Write("Выберите действие: ");
     var choice = Console.ReadLine();
@@ -238,15 +224,7 @@ while (true)
                 await client.WaitForServerAsync(TimeSpan.FromSeconds(30), Console.WriteLine);
                 break;
             case "35":
-                await KubernetesScenarios.InfoAsync(client);
-                break;
-            case "36":
                 await KubernetesScenarios.RunAsync(client);
-                break;
-            case "37":
-                Console.Write("Число одновременных клиентов [6]: ");
-                var parallelClients = int.TryParse(Console.ReadLine(), out var parsedParallelClients) && parsedParallelClients > 1 ? parsedParallelClients : 6;
-                await KubernetesScenarios.RaceAsync(client, parallelClients);
                 break;
             case "0":
                 return;
@@ -386,6 +364,5 @@ static T? Deserialize<T>(object data) =>
     JsonProtocol.Deserialize<T>(JsonProtocol.Serialize(data));
 
 static void Print(Response response) =>
-    Console.WriteLine($"{(response.Success ? "OK" : "FAIL")}: {response.Message}" +
-                      (response.Server is null ? "" : $" [сервер: {response.Server}]"));
+    Console.WriteLine($"{(response.Success ? "OK" : "FAIL")}: {response.Message}");
 

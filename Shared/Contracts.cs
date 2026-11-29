@@ -5,9 +5,7 @@ namespace OnlineStore.Shared;
 
 public sealed record Request(string Operation, Dictionary<string, string>? Data = null);
 
-public sealed record Response(bool Success, string Message, object? Data = null, string? Event = null, string? Instance = null, string? Server = null);
-
-public sealed record ServerInfo(string Mode, string Instance, string Version, string Build, DateTime StartedAtUtc, string? PodIp, string? NodeName);
+public sealed record Response(bool Success, string Message, object? Data = null, string? Event = null, string? Instance = null);
 
 public sealed record Product(int Id, string Name, decimal Price)
 {

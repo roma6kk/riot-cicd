@@ -115,8 +115,7 @@ public static class ScenarioMode
         }
 
         var response = await new Client().SendAsync(RequestBuilder.Raw(args[0], args.Skip(1)));
-        Console.WriteLine($"{(response.Success ? "OK" : "FAIL")}: {response.Message}" +
-                          (response.Server is null ? "" : $" [сервер: {response.Server}]"));
+        Console.WriteLine($"{(response.Success ? "OK" : "FAIL")}: {response.Message}");
         if (response.Data is not null)
             Console.WriteLine($"Data: {JsonProtocol.Serialize(response.Data)}");
     }

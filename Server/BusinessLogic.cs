@@ -321,11 +321,7 @@ public sealed class BusinessLogic : IRequestProcessor
         lock (stockLock)
         {
             log($"[{Timestamp()}] Client {clientId} → LOCK | вход в критическую секцию");
-            using (DbLock.Acquire(connection, DbLock.StockKey))
-            {
-                log($"[{Timestamp()}] Client {clientId} → DB LOCK | pg_advisory_lock: блокировка общая для всех экземпляров сервера");
-                result = ReserveCore(connection, clientId, customerId, productId, quantity, useTransaction, failAt);
-            }
+            result = ReserveCore(connection, clientId, customerId, productId, quantity, useTransaction, failAt);
         }
         log($"[{Timestamp()}] Client {clientId} → UNLOCK | выход из критической секции");
         return result;
@@ -483,8 +479,7 @@ public sealed class BusinessLogic : IRequestProcessor
         lock (stockLock)
         {
             log($"[{Timestamp()}] Client {clientId} → LOCK | CancelOrder {orderId}");
-            using (DbLock.Acquire(connection, DbLock.StockKey))
-                result = CancelOrderCore(connection, clientId, orderId);
+            result = CancelOrderCore(connection, clientId, orderId);
         }
         log($"[{Timestamp()}] Client {clientId} → UNLOCK | CancelOrder {orderId}");
         return result;
@@ -598,7 +593,7 @@ public sealed class BusinessLogic : IRequestProcessor
     private static OrderRow? ReadOrder(NpgsqlConnection connection, NpgsqlTransaction? transaction, int orderId)
     {
         using var command = new NpgsqlCommand(
-            "SELECT customer_id, status, total FROM orders WHERE id = @id FOR UPDATE", connection);
+            "SELECT customer_id, status, total FROM orders WHERE id = @id", connection);
         command.Transaction = transaction;
         command.Parameters.AddWithValue("id", orderId);
         using var reader = command.ExecuteReader();
