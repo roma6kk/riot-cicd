@@ -26,7 +26,7 @@ public sealed class ParallelProcessingTests
 
         Assert.True(response.Success);
         Assert.Equal("OrderCreated", response.Event);
-        Assert.Equal(11114, DbFixture.Stock(1));
+        Assert.Equal(4, DbFixture.Stock(1));
         Assert.Contains(server.Logs, line => line.Contains("Client 1 START"));
         Assert.Contains(server.Logs, line => line.Contains("Client 1 END"));
     }
