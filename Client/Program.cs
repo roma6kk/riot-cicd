@@ -49,7 +49,7 @@ if (args.Length > 0 && args[0] == "wait")
 
 var client = new Client();
 
-Console.WriteLine("=== Интернет-магазин: сервис заказов (ЛР №10: CI/CD с Jenkins, продолжение ЛР №9) === TEST");
+Console.WriteLine("=== Интернет-магазин: сервис заказов (ЛР №10: CI/CD с Jenkins, продолжение ЛР №9) === TEST123");
 Console.WriteLine($"Сервер: {client.Host}:{client.Port} (ONLINESTORE_SERVER_HOST / ONLINESTORE_SERVER_PORT)");
 
 while (true)
